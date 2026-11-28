@@ -1,0 +1,122 @@
+{% extends "portal/base.html" %}
+
+{% block title %}Result: {{ quiz.title }} | Online Quiz Portal{% endblock %}
+
+{% block content %}
+<section class="analytics-card" aria-label="Quiz result summary">
+  <div class="hero-left">
+    <div>
+      <h1 class="hero-heading">{{ quiz.title }}<br>Assessment Result</h1>
+
+      <div class="identity-chip">
+        <span class="identity-chip-role">{% if viewing_as_teacher %}Student{% else %}Completed{% endif %}</span>
+        <strong>{{ attempt.student.get_full_name|default:attempt.student.username }}</strong>
+      </div>
+    </div>
+
+    <div class="hero-metrics hero-metrics--triple">
+      <div>
+        <div class="hero-metric-item">
+          <span class="hero-metric-number hero-metric-number--compact">{{ attempt.score }}/{{ attempt.max_marks }}</span>
+        </div>
+        <span class="metric-caption">Final Score</span>
+      </div>
+
+      <div>
+        <div class="hero-metric-item">
+          <span class="hero-metric-number hero-metric-number--compact">{{ attempt.percentage }}%</span>
+        </div>
+        <span class="metric-caption">Percentage</span>
+      </div>
+
+      <div>
+        <div class="hero-metric-item">
+          <span class="hero-metric-number hero-metric-number--compact">{{ attempt.grade }}</span>
+        </div>
+        <span class="metric-caption">Assigned Grade</span>
+      </div>
+    </div>
+
+    <p class="last-updated">Submitted on: <strong>{{ attempt.submitted_at|date:"F j, Y, h:i A" }}</strong></p>
+  </div>
+
+  <div class="analytics-right">
+    <div>
+      <div class="chart-header" style="margin-bottom: 14px;">
+        <h2 class="chart-title">Performance Breakdown</h2>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+          <a href="{% url back_url %}" class="btn btn-secondary btn-sm">{{ back_label }}</a>
+          {% if not viewing_as_teacher %}
+            <a href="{% url 'quiz_list' %}" class="btn btn-primary btn-sm">All Quizzes</a>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="breakdown-grid">
+        <div class="mini-stat">
+          <div class="mini-stat-label">Correct (+4 each)</div>
+          <div class="mini-stat-value" style="color: var(--success);">{{ attempt.correct_count }}</div>
+        </div>
+        <div class="mini-stat">
+          <div class="mini-stat-label">Incorrect (-1 each)</div>
+          <div class="mini-stat-value" style="color: var(--danger);">{{ attempt.wrong_count }}</div>
+        </div>
+        <div class="mini-stat">
+          <div class="mini-stat-label">Unanswered (0)</div>
+          <div class="mini-stat-value" style="color: var(--text-secondary);">{{ attempt.unanswered_count }}</div>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div style="display: flex; justify-content: space-between; font-size: 0.84rem; color: var(--text-secondary); margin-bottom: 6px;">
+        <span>Completion Status: <strong style="color: var(--text-primary);">Evaluated</strong></span>
+        <span>{{ attempt.percentage }}%</span>
+      </div>
+      <div class="progress-track" style="height: 9px;">
+        <div class="progress-fill" style="width: {{ attempt.percentage }}%;"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="surface-card" aria-label="Question-by-question review">
+  <div class="section-head">
+    <h2 class="section-title">Question Review</h2>
+    <span class="status-badge {% if attempt.grade == 'A' %}badge-grade-a{% elif attempt.grade == 'B' %}badge-grade-b{% elif attempt.grade == 'C' %}badge-grade-c{% else %}badge-grade-fail{% endif %}">
+      Grade {{ attempt.grade }}
+    </span>
+  </div>
+
+  {% for row in review_rows %}
+    <article class="review-card {% if row.is_correct %}review-card--correct{% elif row.is_unanswered %}review-card--unanswered{% else %}review-card--wrong{% endif %}">
+      <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;">
+        <span style="font-size: 0.84rem; font-weight: 600; color: var(--primary);">Question {{ row.number }}</span>
+        {% if row.is_correct %}
+          <span class="status-badge badge-grade-a">+4 Marks (Correct)</span>
+        {% elif row.is_unanswered %}
+          <span class="status-badge badge-neutral">0 Marks (Unanswered)</span>
+        {% else %}
+          <span class="status-badge badge-grade-fail">-1 Mark (Incorrect)</span>
+        {% endif %}
+      </div>
+
+      <p style="margin: 8px 0 4px; font-weight: 500; color: var(--text-primary);">{{ row.prompt }}</p>
+
+      <div class="review-meta">
+        <span>
+          <strong>Selected:</strong>
+          {% if row.is_unanswered %}
+            Not answered
+          {% else %}
+            {{ row.selected_option }}. {{ row.selected_text }}
+          {% endif %}
+        </span>
+        <span>
+          <strong>Correct Answer:</strong> {{ row.correct_option }}. {{ row.correct_text }}
+        </span>
+      </div>
+    </article>
+  {% endfor %}
+</section>
+{% endblock %}

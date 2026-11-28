@@ -1,0 +1,78 @@
+{% extends "portal/base.html" %}
+
+{% block title %}My Results | Online Quiz Portal{% endblock %}
+{% block backdrop_class %}hero-backdrop--compact{% endblock %}
+{% block stage_class %}overlap-stage--compact{% endblock %}
+
+{% block content %}
+<section class="surface-card" aria-label="Student Results Archive">
+  <div class="toolbar-row">
+    <div>
+      <h1 class="hero-heading" style="margin-bottom: 4px;">My Quiz Results</h1>
+      <p style="margin: 0; color: var(--text-secondary); font-size: 0.9rem;">
+        Summary of your evaluated attempts, grades, and answer breakdowns.
+      </p>
+    </div>
+    <div style="display: flex; gap: 10px;">
+      <a href="{% url 'student_dashboard' %}" class="btn btn-secondary">Dashboard</a>
+      <a href="{% url 'quiz_list' %}" class="btn btn-primary">Available Quizzes</a>
+    </div>
+  </div>
+
+  <div class="stats-strip" style="margin-bottom: 20px;">
+    <div class="mini-stat">
+      <div class="mini-stat-label">Completed Quizzes</div>
+      <div class="mini-stat-value">{{ attempted_count }}</div>
+    </div>
+    <div class="mini-stat">
+      <div class="mini-stat-label">Average Score</div>
+      <div class="mini-stat-value">{{ avg_percentage }}%</div>
+    </div>
+    <div class="mini-stat">
+      <div class="mini-stat-label">Overall Grade</div>
+      <div class="mini-stat-value">{{ overall_grade }}</div>
+    </div>
+  </div>
+
+  {% if attempts %}
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Quiz Title</th>
+            <th class="num-col">Correct / Wrong / Unanswered</th>
+            <th class="num-col">Score</th>
+            <th class="num-col">Percentage</th>
+            <th>Grade</th>
+            <th>Submitted</th>
+            <th>Review</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for attempt in attempts %}
+            <tr>
+              <td><strong>{{ attempt.quiz.title }}</strong></td>
+              <td class="num-col">{{ attempt.correct_count }} / {{ attempt.wrong_count }} / {{ attempt.unanswered_count }}</td>
+              <td class="num-col"><strong>{{ attempt.score }} / {{ attempt.max_marks }}</strong></td>
+              <td class="num-col">{{ attempt.percentage }}%</td>
+              <td>
+                <span class="status-badge {% if attempt.grade == 'A' %}badge-grade-a{% elif attempt.grade == 'B' %}badge-grade-b{% elif attempt.grade == 'C' %}badge-grade-c{% else %}badge-grade-fail{% endif %}">
+                  {{ attempt.grade }}
+                </span>
+              </td>
+              <td>{{ attempt.submitted_at|date:"d M Y, h:i A" }}</td>
+              <td>
+                <a href="{% url 'quiz_result' attempt.quiz.id %}" class="btn btn-primary btn-sm">Open Result</a>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p style="margin: 0; color: var(--text-secondary);">
+      No results available yet. <a href="{% url 'quiz_list' %}">Attempt your first quiz</a> to see your score and grade here.
+    </p>
+  {% endif %}
+</section>
+{% endblock %}

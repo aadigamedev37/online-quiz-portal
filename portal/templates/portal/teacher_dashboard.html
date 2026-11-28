@@ -1,0 +1,320 @@
+{% extends "portal/base.html" %}
+
+{% block title %}Teacher Dashboard | Online Quiz Portal{% endblock %}
+
+{% block content %}
+<section class="analytics-card" aria-label="Cohort analytics summary">
+  <div class="hero-left">
+    <div>
+      <h1 class="hero-heading">Monitor every student's<br>quiz performance</h1>
+
+      <div class="identity-chip">
+        <span class="identity-chip-role">Teacher</span>
+        <strong>{{ user.get_full_name|default:user.username }}</strong>
+      </div>
+    </div>
+
+    <div class="hero-metrics">
+      <div>
+        <div class="hero-metric-item">
+          <span class="hero-metric-number">{{ overall_avg }}%</span>
+          <span class="metric-badge-icon" aria-hidden="true">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M22 10v6M2 10l10-5 10 5-10 5z"/>
+              <path d="M6 12v5c3 3 9 3 12 0v-5"/>
+            </svg>
+          </span>
+        </div>
+        <span class="metric-caption">Average Score (Grade {{ overall_grade }})</span>
+      </div>
+
+      <div>
+        <div class="hero-metric-item">
+          <span class="hero-metric-number">{{ total_attempts }}</span>
+          <span class="metric-badge-icon" aria-hidden="true">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
+            </svg>
+          </span>
+        </div>
+        <span class="metric-caption">Total Submissions</span>
+      </div>
+    </div>
+
+    <p class="last-updated">Last updated: <strong>{{ last_updated|date:"F j, Y" }}</strong></p>
+  </div>
+
+  <div class="analytics-right">
+    <div class="chart-header">
+      <div class="chart-title-group">
+        <h2 class="chart-title">Quiz Cohort Analytics</h2>
+        <div class="chart-legend">
+          <span class="legend-item">
+            <span class="legend-swatch swatch-stripe"></span>
+            <span>Class avg %</span>
+          </span>
+          <span class="legend-item">
+            <span class="legend-swatch swatch-solid"></span>
+            <span>Completion %</span>
+          </span>
+        </div>
+      </div>
+      <a href="{% url 'quiz_list' %}" class="btn btn-secondary btn-sm">Quiz Catalog</a>
+    </div>
+
+    {% if teacher_chart_bars %}
+      <div class="chart-canvas-wrap">
+        <div class="chart-y-axis" aria-hidden="true">
+          <span>100%</span>
+          <span>75%</span>
+          <span>50%</span>
+          <span>0%</span>
+        </div>
+
+        <div class="chart-bars-grid" role="img" aria-label="Cohort average and completion bar chart">
+          {% for bar in teacher_chart_bars %}
+            <div class="chart-group" title="{{ bar.full_title }} — Avg: {{ bar.avg_pct }}% | Completion: {{ bar.completion_pct }}% ({{ bar.submission_count }} submissions)">
+              <div class="chart-tooltip">
+                {{ bar.full_title }}: Avg {{ bar.avg_pct }}% &middot; {{ bar.submission_count }} submitted
+              </div>
+              <div class="bar-pair">
+                <div class="chart-bar chart-bar--student" style="height: {{ bar.avg_height }}%;"></div>
+                <div class="chart-bar chart-bar--avg" style="height: {{ bar.completion_height }}%;"></div>
+              </div>
+              <span class="chart-x-label">{{ bar.label }}</span>
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+    {% endif %}
+  </div>
+</section>
+
+<section class="stats-strip stats-strip--four" aria-label="Cohort summary metrics">
+  <div class="mini-stat">
+    <div class="mini-stat-label">Total Students</div>
+    <div class="mini-stat-value">{{ total_students }}</div>
+  </div>
+  <div class="mini-stat">
+    <div class="mini-stat-label">Total Quizzes</div>
+    <div class="mini-stat-value">{{ total_quizzes }}</div>
+  </div>
+  <div class="mini-stat">
+    <div class="mini-stat-label">Total Submissions</div>
+    <div class="mini-stat-value">{{ total_attempts }}</div>
+  </div>
+  <div class="mini-stat">
+    <div class="mini-stat-label">Average Score</div>
+    <div class="mini-stat-value">{{ overall_avg }}%</div>
+  </div>
+</section>
+
+{% if locked_trackers %}
+  <div class="alert alert-warning" role="region" aria-label="Blocked Login Accounts">
+    <strong>Blocked Login Accounts (3 failed attempts):</strong>
+    <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-top: 8px;">
+      {% for tracker in locked_trackers %}
+        <form method="post" action="{% url 'unlock_account' %}" style="display: inline-flex; align-items: center; gap: 8px;">
+          {% csrf_token %}
+          <input type="hidden" name="username_key" value="{{ tracker.username_key }}">
+          <span><code>{{ tracker.username_key }}</code></span>
+          <button type="submit" class="btn btn-secondary btn-sm">Unlock Account</button>
+        </form>
+      {% endfor %}
+    </div>
+  </div>
+{% endif %}
+
+<section class="surface-card" id="student-matrix" aria-label="Student Performance Matrix">
+  <div class="section-head">
+    <div>
+      <h2 class="section-title">Student Performance Matrix</h2>
+      <p style="margin: 2px 0 0; font-size: 0.84rem; color: var(--text-secondary);">
+        Individual student scores across every quiz and overall average performance.
+      </p>
+    </div>
+  </div>
+
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Student Name</th>
+          {% for quiz in quizzes %}
+            <th class="num-col">{{ quiz.title }} ({{ quiz.total_marks }})</th>
+          {% endfor %}
+          <th class="num-col">Overall Performance</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in student_matrix %}
+          <tr>
+            <td>
+              <div style="display: flex; align-items: center; gap: 10px;">
+                <span class="scorer-avatar {{ row.avatar_tone }}">{{ row.initials }}</span>
+                <div>
+                  <strong>{{ row.student.get_full_name|default:row.student.username }}</strong>
+                  <div style="font-size: 0.78rem; color: var(--text-secondary);">{{ row.student.username }}</div>
+                </div>
+              </div>
+            </td>
+            {% for cell in row.cells %}
+              <td class="num-col">
+                {% if cell %}
+                  <a href="{% url 'teacher_attempt_detail' cell.id %}" style="font-weight: 600;">
+                    {{ cell.score }}/{{ cell.max_marks }}
+                  </a>
+                  <span class="status-badge {% if cell.grade == 'A' %}badge-grade-a{% elif cell.grade == 'B' %}badge-grade-b{% elif cell.grade == 'C' %}badge-grade-c{% else %}badge-grade-fail{% endif %}" style="margin-left: 5px;">
+                    {{ cell.grade }}
+                  </span>
+                {% else %}
+                  <span style="color: var(--text-secondary);">Not attempted</span>
+                {% endif %}
+              </td>
+            {% endfor %}
+            <td class="num-col">
+              {% if row.overall_avg is not None %}
+                <strong>{{ row.overall_avg }}%</strong>
+                <span class="status-badge {% if row.overall_grade == 'A' %}badge-grade-a{% elif row.overall_grade == 'B' %}badge-grade-b{% elif row.overall_grade == 'C' %}badge-grade-c{% else %}badge-grade-fail{% endif %}" style="margin-left: 5px;">
+                  {{ row.overall_grade }}
+                </span>
+              {% else %}
+                <span style="color: var(--text-secondary);">--</span>
+              {% endif %}
+            </td>
+          </tr>
+        {% empty %}
+          <tr>
+            <td colspan="10" style="color: var(--text-secondary);">No students registered.</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="surface-card" id="submissions" aria-label="All Quiz Submissions">
+  <div class="toolbar-row">
+    <div>
+      <h2 class="section-title">All Quiz Submissions</h2>
+      <p style="margin: 2px 0 0; font-size: 0.84rem; color: var(--text-secondary);">
+        Search students, filter by quiz, or sort scores to review detailed answers.
+      </p>
+    </div>
+
+    <div class="toolbar-controls">
+      <input
+        type="search"
+        id="submission-search"
+        class="form-input"
+        placeholder="Search student or quiz..."
+        aria-label="Search submissions"
+      >
+      <select id="submission-sort" class="select-control" aria-label="Sort submissions">
+        <option value="recent">Sort: Latest first</option>
+        <option value="score-desc">Sort: Highest %</option>
+        <option value="score-asc">Sort: Lowest %</option>
+        <option value="student-asc">Sort: Student A-Z</option>
+      </select>
+      <form method="get" action="{% url 'teacher_dashboard' %}" style="display: inline-flex; gap: 8px; align-items: center;">
+        <select id="quiz-filter" name="quiz" class="select-control" aria-label="Filter by quiz" onchange="this.form.submit()">
+          <option value="">All Quizzes</option>
+          {% for quiz in quizzes %}
+            <option value="{{ quiz.id }}" {% if selected_quiz_id == quiz.id|stringformat:"s" %}selected{% endif %}>
+              {{ quiz.title }}
+            </option>
+          {% endfor %}
+        </select>
+      </form>
+    </div>
+  </div>
+
+  {% if attempts %}
+    <div class="table-wrap">
+      <table class="data-table" id="submissions-table">
+        <thead>
+          <tr>
+            <th>Student Name</th>
+            <th>Quiz Title</th>
+            <th class="num-col">C / W / U</th>
+            <th class="num-col">Score</th>
+            <th class="num-col">Percentage</th>
+            <th>Grade</th>
+            <th>Submission Date</th>
+            <th>Review</th>
+          </tr>
+        </thead>
+        <tbody id="submissions-tbody">
+          {% for attempt in attempts %}
+            <tr
+              data-search="{{ attempt.student.get_full_name|default:attempt.student.username|lower }} {{ attempt.student.username|lower }} {{ attempt.quiz.title|lower }}"
+              data-pct="{{ attempt.percentage }}"
+              data-student="{{ attempt.student.get_full_name|default:attempt.student.username|lower }}"
+              data-ts="{{ attempt.submitted_at|date:'U' }}"
+            >
+              <td>
+                <strong>{{ attempt.student.get_full_name|default:attempt.student.username }}</strong>
+                <span style="color: var(--text-secondary); font-size: 0.8rem;">({{ attempt.student.username }})</span>
+              </td>
+              <td>{{ attempt.quiz.title }}</td>
+              <td class="num-col">{{ attempt.correct_count }} / {{ attempt.wrong_count }} / {{ attempt.unanswered_count }}</td>
+              <td class="num-col"><strong>{{ attempt.score }} / {{ attempt.max_marks }}</strong></td>
+              <td class="num-col">{{ attempt.percentage }}%</td>
+              <td>
+                <span class="status-badge {% if attempt.grade == 'A' %}badge-grade-a{% elif attempt.grade == 'B' %}badge-grade-b{% elif attempt.grade == 'C' %}badge-grade-c{% else %}badge-grade-fail{% endif %}">
+                  {{ attempt.grade }}
+                </span>
+              </td>
+              <td>{{ attempt.submitted_at|date:"d M Y, h:i A" }}</td>
+              <td>
+                <a href="{% url 'teacher_attempt_detail' attempt.id %}" class="btn btn-secondary btn-sm">Inspect</a>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p style="margin: 0; color: var(--text-secondary);">No quiz attempts match this filter.</p>
+  {% endif %}
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function () {
+    const searchInput = document.getElementById('submission-search');
+    const sortSelect = document.getElementById('submission-sort');
+    const tbody = document.getElementById('submissions-tbody');
+    if (!tbody) return;
+
+    function filterAndSortRows() {
+      const query = (searchInput ? searchInput.value : '').trim().toLowerCase();
+      const mode = sortSelect ? sortSelect.value : 'recent';
+      const rows = Array.from(tbody.querySelectorAll('tr'));
+
+      rows.sort(function (a, b) {
+        if (mode === 'score-desc') {
+          return parseFloat(b.dataset.pct) - parseFloat(a.dataset.pct);
+        }
+        if (mode === 'score-asc') {
+          return parseFloat(a.dataset.pct) - parseFloat(b.dataset.pct);
+        }
+        if (mode === 'student-asc') {
+          return a.dataset.student.localeCompare(b.dataset.student);
+        }
+        return parseInt(b.dataset.ts, 10) - parseInt(a.dataset.ts, 10);
+      });
+
+      rows.forEach(function (row) {
+        const text = row.dataset.search || '';
+        row.style.display = text.includes(query) ? '' : 'none';
+        tbody.appendChild(row);
+      });
+    }
+
+    if (searchInput) searchInput.addEventListener('input', filterAndSortRows);
+    if (sortSelect) sortSelect.addEventListener('change', filterAndSortRows);
+  })();
+</script>
+{% endblock %}

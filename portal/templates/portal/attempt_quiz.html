@@ -1,0 +1,237 @@
+{% extends "portal/base.html" %}
+
+{% block title %}{{ quiz.title }} | Attempt Quiz{% endblock %}
+{% block backdrop_class %}hero-backdrop--compact{% endblock %}
+{% block stage_class %}overlap-stage--compact{% endblock %}
+
+{% block content %}
+<div class="exam-container">
+  <section class="surface-card" style="margin-bottom: 18px;">
+    <div class="exam-progress-head">
+      <div>
+        <h1 class="hero-heading" style="margin-bottom: 4px;">{{ quiz.title }}</h1>
+        {% if quiz.description %}
+          <p style="margin: 0; color: var(--text-secondary); font-size: 0.88rem;">{{ quiz.description }}</p>
+        {% endif %}
+      </div>
+      <a href="{% url 'quiz_list' %}" class="btn btn-secondary btn-sm">Back to Quizzes</a>
+    </div>
+
+    <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 0.85rem; margin-bottom: 8px;">
+      <span>Question <strong id="current-q-num">1</strong> of <strong>{{ question_count }}</strong></span>
+      <span>Answered: <strong id="answered-count">0</strong> of <strong>{{ question_count }}</strong> &middot; Max Marks: <strong>{{ total_marks }}</strong></span>
+    </div>
+
+    <div class="progress-track" aria-label="Quiz progress">
+      <div class="progress-fill progress-fill--lavender" id="exam-progress-bar" style="width: 0%;"></div>
+    </div>
+
+    <div class="step-dots" id="step-dots-nav" aria-label="Question navigator">
+      {% for entry in question_entries %}
+        <button type="button" class="step-dot {% if forloop.first %}is-current{% endif %}" data-step-target="{{ forloop.counter0 }}">
+          {{ forloop.counter }}
+        </button>
+      {% endfor %}
+    </div>
+  </section>
+
+  {% if error_message %}
+    <div class="alert alert-error" role="alert" id="server-exam-error">
+      {{ error_message }}
+    </div>
+  {% endif %}
+
+  <div class="alert alert-error" role="alert" id="client-empty-error" style="display: none;">
+    Cannot submit quiz: please answer at least one question.
+  </div>
+
+  <form method="post" action="{% url 'attempt_quiz' quiz.id %}" id="quiz-form">
+    {% csrf_token %}
+
+    {% for entry in question_entries %}
+      <section class="question-step" data-step-index="{{ forloop.counter0 }}" data-question-id="{{ entry.question.id }}">
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px;">
+          <span class="status-badge badge-available">Question {{ forloop.counter }} of {{ question_count }}</span>
+          <button
+            type="button"
+            class="btn-ghost clear-choice-btn"
+            data-target-name="question_{{ entry.question.id }}"
+          >
+            Clear answer
+          </button>
+        </div>
+
+        <p class="question-prompt">{{ entry.question.prompt }}</p>
+
+        <div class="options-stack">
+          {% for opt_key, opt_label in entry.options %}
+            <label class="option-choice {% if entry.selected == opt_key %}is-selected{% endif %}">
+              <input
+                type="radio"
+                name="question_{{ entry.question.id }}"
+                value="{{ opt_key }}"
+                {% if entry.selected == opt_key %}checked{% endif %}
+              >
+              <span class="option-letter">{{ opt_key }}.</span>
+              <span>{{ opt_label }}</span>
+            </label>
+          {% endfor %}
+        </div>
+      </section>
+    {% endfor %}
+
+    <div class="exam-footer">
+      <div style="display: flex; gap: 8px;">
+        <button type="button" class="btn btn-secondary" id="prev-q-btn">Previous</button>
+        <button type="button" class="btn btn-secondary" id="next-q-btn">Next</button>
+      </div>
+
+      <button type="submit" class="btn btn-primary" id="open-submit-btn">Submit Quiz</button>
+    </div>
+  </form>
+</div>
+
+<div class="modal-backdrop" id="submit-modal" role="dialog" aria-modal="true" aria-labelledby="submit-modal-title">
+  <div class="modal-card">
+    <h2 id="submit-modal-title" style="margin: 0 0 8px; font-size: 1.2rem; font-weight: 600;">Submit Quiz?</h2>
+    <p style="margin: 0 0 16px; color: var(--text-secondary); font-size: 0.9rem;">
+      Each quiz can only be attempted once. Please verify your summary before submitting.
+    </p>
+    <div style="background: var(--surface-muted); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; font-size: 0.88rem; margin-bottom: 18px;">
+      <div>Answered questions: <strong id="modal-answered">0</strong> / {{ question_count }}</div>
+      <div style="margin-top: 4px;">Unanswered questions: <strong id="modal-unanswered">{{ question_count }}</strong> (0 marks each)</div>
+    </div>
+    <div style="display: flex; justify-content: flex-end; gap: 10px;">
+      <button type="button" class="btn btn-secondary" id="cancel-submit-btn">Review Answers</button>
+      <button type="button" class="btn btn-primary" id="confirm-submit-btn">Confirm Submit</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function () {
+    const form = document.getElementById('quiz-form');
+    const steps = Array.from(document.querySelectorAll('.question-step'));
+    const dots = Array.from(document.querySelectorAll('.step-dot'));
+    const prevBtn = document.getElementById('prev-q-btn');
+    const nextBtn = document.getElementById('next-q-btn');
+    const currentQEl = document.getElementById('current-q-num');
+    const answeredEl = document.getElementById('answered-count');
+    const progressBar = document.getElementById('exam-progress-bar');
+    const emptyErr = document.getElementById('client-empty-error');
+    const modal = document.getElementById('submit-modal');
+    const modalAnswered = document.getElementById('modal-answered');
+    const modalUnanswered = document.getElementById('modal-unanswered');
+    const cancelBtn = document.getElementById('cancel-submit-btn');
+    const confirmBtn = document.getElementById('confirm-submit-btn');
+    if (!form || steps.length === 0) return;
+
+    let currentStep = 0;
+    let bypassModal = false;
+
+    function showStep(index) {
+      currentStep = Math.max(0, Math.min(index, steps.length - 1));
+      steps.forEach(function (step, idx) {
+        step.classList.toggle('is-hidden-step', idx !== currentStep);
+      });
+      dots.forEach(function (dot, idx) {
+        dot.classList.toggle('is-current', idx === currentStep);
+      });
+      if (currentQEl) currentQEl.textContent = String(currentStep + 1);
+      if (prevBtn) prevBtn.disabled = currentStep === 0;
+      if (nextBtn) nextBtn.disabled = currentStep === steps.length - 1;
+    }
+
+    function updateSelections() {
+      let answeredCount = 0;
+      steps.forEach(function (step, idx) {
+        const radios = step.querySelectorAll('input[type="radio"]');
+        let hasChecked = false;
+        radios.forEach(function (radio) {
+          const row = radio.closest('.option-choice');
+          if (row) row.classList.toggle('is-selected', radio.checked);
+          if (radio.checked) hasChecked = true;
+        });
+        if (hasChecked) answeredCount += 1;
+        if (dots[idx]) dots[idx].classList.toggle('is-answered', hasChecked);
+      });
+
+      if (answeredEl) answeredEl.textContent = String(answeredCount);
+      if (progressBar) {
+        const pct = Math.round((answeredCount / steps.length) * 100);
+        progressBar.style.width = pct + '%';
+      }
+      if (answeredCount > 0 && emptyErr) {
+        emptyErr.style.display = 'none';
+      }
+      return answeredCount;
+    }
+
+    dots.forEach(function (dot) {
+      dot.addEventListener('click', function () {
+        const target = parseInt(dot.getAttribute('data-step-target'), 10);
+        if (!Number.isNaN(target)) showStep(target);
+      });
+    });
+
+    if (prevBtn) {
+      prevBtn.addEventListener('click', function () {
+        showStep(currentStep - 1);
+      });
+    }
+
+    if (nextBtn) {
+      nextBtn.addEventListener('click', function () {
+        showStep(currentStep + 1);
+      });
+    }
+
+    form.querySelectorAll('.clear-choice-btn').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        const name = btn.getAttribute('data-target-name');
+        form.querySelectorAll('input[name="' + name + '"]').forEach(function (radio) {
+          radio.checked = false;
+        });
+        updateSelections();
+      });
+    });
+
+    form.addEventListener('change', updateSelections);
+
+    form.addEventListener('submit', function (e) {
+      if (bypassModal) return;
+      e.preventDefault();
+      const answeredCount = updateSelections();
+      if (answeredCount === 0) {
+        if (emptyErr) {
+          emptyErr.style.display = 'block';
+          emptyErr.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+        return;
+      }
+      if (modalAnswered) modalAnswered.textContent = String(answeredCount);
+      if (modalUnanswered) modalUnanswered.textContent = String(steps.length - answeredCount);
+      if (modal) modal.classList.add('is-open');
+    });
+
+    if (cancelBtn && modal) {
+      cancelBtn.addEventListener('click', function () {
+        modal.classList.remove('is-open');
+      });
+    }
+
+    if (confirmBtn) {
+      confirmBtn.addEventListener('click', function () {
+        bypassModal = true;
+        if (modal) modal.classList.remove('is-open');
+        form.submit();
+      });
+    }
+
+    showStep(0);
+    updateSelections();
+  })();
+</script>
+{% endblock %}

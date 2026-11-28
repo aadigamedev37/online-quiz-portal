@@ -1,0 +1,246 @@
+{% extends "portal/base.html" %}
+
+{% block title %}Dashboard | Online Quiz Portal{% endblock %}
+
+{% block content %}
+<section class="analytics-card" aria-label="Learning progress and quiz performance">
+  <div class="hero-left">
+    <div>
+      <h1 class="hero-heading">Stay on top<br>of your learning progress</h1>
+
+      <div class="identity-chip">
+        <span class="identity-chip-role">Student</span>
+        <strong>{{ user.get_full_name|default:user.username }}</strong>
+      </div>
+    </div>
+
+    <div class="hero-metrics">
+      <div>
+        <div class="hero-metric-item">
+          <span class="hero-metric-number">{{ overall_grade }}</span>
+          <span class="metric-badge-icon" aria-hidden="true">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M22 10v6M2 10l10-5 10 5-10 5z"/>
+              <path d="M6 12v5c3 3 9 3 12 0v-5"/>
+            </svg>
+          </span>
+        </div>
+        <span class="metric-caption">Overall Grade ({{ attempted_count }}/{{ total_quizzes }} quizzes)</span>
+      </div>
+
+      <div>
+        <div class="hero-metric-item">
+          <span class="hero-metric-number">{{ avg_percentage }}%</span>
+          <span class="metric-badge-icon" aria-hidden="true">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>
+            </svg>
+          </span>
+        </div>
+        <span class="metric-caption">Average Score</span>
+      </div>
+    </div>
+
+    <p class="last-updated">Last updated: <strong>{{ last_updated|date:"F j, Y" }}</strong></p>
+  </div>
+
+  <div class="analytics-right">
+    <div class="chart-header">
+      <div class="chart-title-group">
+        <h2 class="chart-title">Quiz Performance Analytics</h2>
+        <div class="chart-legend">
+          <span class="legend-item">
+            <span class="legend-swatch swatch-stripe"></span>
+            <span>{{ student_short_name }}</span>
+          </span>
+          <span class="legend-item">
+            <span class="legend-swatch swatch-solid"></span>
+            <span>Class avg</span>
+          </span>
+        </div>
+      </div>
+
+      <form method="get" action="{% url 'student_dashboard' %}">
+        <select name="scope" class="scope-select" aria-label="Filter quiz analytics" onchange="this.form.submit()">
+          <option value="all" {% if chart_scope == 'all' %}selected{% endif %}>All quizzes</option>
+          <option value="attempted" {% if chart_scope == 'attempted' %}selected{% endif %}>Attempted only</option>
+        </select>
+      </form>
+    </div>
+
+    {% if chart_bars %}
+      <div class="chart-canvas-wrap">
+        <div class="chart-y-axis" aria-hidden="true">
+          <span>A 80%+</span>
+          <span>B 60%</span>
+          <span>C 40%</span>
+          <span>Fail</span>
+        </div>
+
+        <div class="chart-bars-grid" role="img" aria-label="Quiz performance bar chart">
+          {% for bar in chart_bars %}
+            <div class="chart-group" title="{{ bar.full_title }} — {{ bar.score_text }} | Class Avg: {{ bar.class_avg_pct }}%">
+              <div class="chart-tooltip">
+                {{ bar.full_title }}: {{ bar.score_text }} &middot; Class avg {{ bar.class_avg_pct }}%
+              </div>
+              <div class="bar-pair">
+                <div
+                  class="chart-bar chart-bar--student"
+                  style="height: {{ bar.student_height }}%;"
+                ></div>
+                <div
+                  class="chart-bar chart-bar--avg"
+                  style="height: {{ bar.class_avg_height }}%;"
+                ></div>
+              </div>
+              <span class="chart-x-label">{{ bar.label }}</span>
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+    {% else %}
+      <div class="alert alert-info" style="margin: 20px 0 0;">
+        No attempted quizzes match this filter yet. Start an available quiz below to populate your chart.
+      </div>
+    {% endif %}
+  </div>
+</section>
+
+<section class="section-block" aria-label="Top Performing Students">
+  <div class="section-head">
+    <h2 class="section-title">Top Performing Students</h2>
+    <a href="{% url 'student_results' %}" class="section-action">My results &rsaquo;</a>
+  </div>
+
+  {% if top_scorers %}
+    <div class="scorer-list">
+      {% for scorer in top_scorers %}
+        <div class="scorer-row">
+          <span class="scorer-check" aria-hidden="true"></span>
+          <span class="scorer-rank">#{{ scorer.rank }}</span>
+          <span class="scorer-avatar {{ scorer.avatar_tone }}">{{ scorer.initials }}</span>
+          <div>
+            <span class="scorer-name">{{ scorer.display_name }}</span>
+            <span class="scorer-sub">{{ scorer.subtitle }}</span>
+          </div>
+          <span class="scorer-meta">{{ scorer.subject }}</span>
+          <span class="scorer-meta scorer-course">{{ scorer.course }}</span>
+          <div class="progress-track scorer-bar-col" aria-label="Performance {{ scorer.percentage }}%">
+            <div class="progress-fill" style="width: {{ scorer.percentage }}%;"></div>
+          </div>
+          <span class="scorer-pct">{{ scorer.percentage }}%</span>
+          <span class="more-dots" aria-hidden="true">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+              <circle cx="12" cy="5" r="2"/>
+              <circle cx="12" cy="12" r="2"/>
+              <circle cx="12" cy="19" r="2"/>
+            </svg>
+          </span>
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="surface-card">
+      <p style="margin: 0; color: var(--text-secondary);">No student rankings recorded yet.</p>
+    </div>
+  {% endif %}
+</section>
+
+<section class="section-block" aria-label="Available Quizzes">
+  <div class="section-head">
+    <h2 class="section-title">Available Quizzes</h2>
+    <a href="{% url 'quiz_list' %}" class="section-action">All quizzes &rsaquo;</a>
+  </div>
+
+  {% if quiz_cards %}
+    <div class="quiz-cards-grid">
+      {% for card in quiz_cards %}
+        <article class="quiz-card">
+          <div class="quiz-card-left">
+            <div class="quiz-tile">
+              <span class="quiz-tile-top">Marks</span>
+              <span class="quiz-tile-num">{{ card.total_marks }}</span>
+            </div>
+            <div>
+              <h3 class="quiz-card-title">{{ card.quiz.title }}</h3>
+              <div class="quiz-card-meta">{{ card.num_questions }} Questions &middot; {{ card.total_marks }} Max Marks</div>
+              <div class="quiz-card-status">
+                {% if card.is_attempted %}
+                  <span class="status-badge badge-attempted">Attempted &middot; {{ card.attempt.score }}/{{ card.attempt.max_marks }} ({{ card.attempt.grade }})</span>
+                {% else %}
+                  <span class="status-badge badge-available">Available</span>
+                {% endif %}
+              </div>
+            </div>
+          </div>
+
+          <div>
+            {% if card.is_attempted %}
+              <a href="{% url 'quiz_result' card.quiz.id %}" class="btn btn-secondary btn-sm">Result</a>
+            {% else %}
+              <a href="{% url 'attempt_quiz' card.quiz.id %}" class="btn btn-primary btn-sm">Start Quiz</a>
+            {% endif %}
+          </div>
+        </article>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="surface-card">
+      <p style="margin: 0; color: var(--text-secondary);">No quizzes are currently published.</p>
+    </div>
+  {% endif %}
+</section>
+
+<section class="surface-card" id="activity-section" aria-label="Past Quiz Attempts">
+  <div class="section-head">
+    <div>
+      <h2 class="section-title">Past Attempts</h2>
+      <p style="margin: 2px 0 0; font-size: 0.84rem; color: var(--text-secondary);">
+        Complete history of your submitted quizzes, scores, and assigned grades.
+      </p>
+    </div>
+    <a href="{% url 'quiz_list' %}" class="btn btn-secondary btn-sm">Quiz Table</a>
+  </div>
+
+  {% if attempts %}
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Quiz Title</th>
+            <th class="num-col">Correct / Wrong / Unanswered</th>
+            <th class="num-col">Score</th>
+            <th class="num-col">Percentage</th>
+            <th>Grade</th>
+            <th>Submitted</th>
+            <th>Details</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for attempt in attempts %}
+            <tr>
+              <td><strong>{{ attempt.quiz.title }}</strong></td>
+              <td class="num-col">{{ attempt.correct_count }} / {{ attempt.wrong_count }} / {{ attempt.unanswered_count }}</td>
+              <td class="num-col"><strong>{{ attempt.score }} / {{ attempt.max_marks }}</strong></td>
+              <td class="num-col">{{ attempt.percentage }}%</td>
+              <td>
+                <span class="status-badge {% if attempt.grade == 'A' %}badge-grade-a{% elif attempt.grade == 'B' %}badge-grade-b{% elif attempt.grade == 'C' %}badge-grade-c{% else %}badge-grade-fail{% endif %}">
+                  {{ attempt.grade }}
+                </span>
+              </td>
+              <td>{{ attempt.submitted_at|date:"d M Y, h:i A" }}</td>
+              <td>
+                <a href="{% url 'quiz_result' attempt.quiz.id %}" class="btn btn-secondary btn-sm">Review</a>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p style="margin: 0; color: var(--text-secondary);">
+      You have not attempted any quizzes yet. <a href="{% url 'quiz_list' %}">Open Available Quizzes</a> to get started.
+    </p>
+  {% endif %}
+</section>
+{% endblock %}

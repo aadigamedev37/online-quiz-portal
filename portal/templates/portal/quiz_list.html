@@ -1,0 +1,102 @@
+{% extends "portal/base.html" %}
+
+{% block title %}Available Quizzes | Online Quiz Portal{% endblock %}
+{% block backdrop_class %}hero-backdrop--compact{% endblock %}
+{% block stage_class %}overlap-stage--compact{% endblock %}
+
+{% block content %}
+<section class="surface-card" aria-label="Available Quizzes">
+  <div class="toolbar-row">
+    <div>
+      <h1 class="hero-heading" style="margin-bottom: 4px;">Available Quizzes</h1>
+      <p style="margin: 0; color: var(--text-secondary); font-size: 0.9rem;">
+        {% if is_teacher_view %}
+          Published institute quizzes. Teachers monitor scores and cannot submit quiz attempts.
+        {% else %}
+          Select an unattempted quiz to start. Each quiz can be attempted only once.
+        {% endif %}
+      </p>
+    </div>
+
+    <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+      {% if is_teacher_view %}
+        <a href="{% url 'teacher_dashboard' %}" class="btn btn-primary">Teacher Dashboard</a>
+      {% else %}
+        <a href="{% url 'student_dashboard' %}" class="btn btn-secondary">My Dashboard</a>
+        <a href="{% url 'student_results' %}" class="btn btn-primary">View Results</a>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if not is_teacher_view %}
+    <div class="stats-strip" style="margin-bottom: 20px;">
+      <div class="mini-stat">
+        <div class="mini-stat-label">Total Quizzes</div>
+        <div class="mini-stat-value">{{ total_quizzes }}</div>
+      </div>
+      <div class="mini-stat">
+        <div class="mini-stat-label">Attempted</div>
+        <div class="mini-stat-value">{{ attempted_total }}</div>
+      </div>
+      <div class="mini-stat">
+        <div class="mini-stat-label">Remaining</div>
+        <div class="mini-stat-value">{{ available_total }}</div>
+      </div>
+    </div>
+  {% endif %}
+
+  {% if quiz_rows %}
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Quiz Title</th>
+            <th class="num-col">Number of Questions</th>
+            <th class="num-col">Total Marks</th>
+            <th>Status</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in quiz_rows %}
+            <tr>
+              <td>
+                <strong>{{ row.quiz.title }}</strong>
+                {% if row.quiz.description %}
+                  <div style="font-size: 0.82rem; color: var(--text-secondary); margin-top: 2px;">
+                    {{ row.quiz.description }}
+                  </div>
+                {% endif %}
+              </td>
+              <td class="num-col">{{ row.num_questions }}</td>
+              <td class="num-col">{{ row.total_marks }}</td>
+              <td>
+                {% if is_teacher_view %}
+                  <span class="status-badge badge-neutral">Teacher View</span>
+                {% elif row.is_attempted %}
+                  <span class="status-badge badge-attempted">Attempted</span>
+                {% else %}
+                  <span class="status-badge badge-available">Not Attempted</span>
+                {% endif %}
+              </td>
+              <td>
+                {% if is_teacher_view %}
+                  <span style="color: var(--text-secondary); font-size: 0.84rem;">Attempt disabled</span>
+                {% elif row.is_attempted %}
+                  <a href="{% url 'quiz_result' row.quiz.id %}" class="btn btn-secondary btn-sm">
+                    View Result ({{ row.attempt.score }}/{{ row.attempt.max_marks }})
+                  </a>
+                {% else %}
+                  <a href="{% url 'attempt_quiz' row.quiz.id %}" class="btn btn-primary btn-sm">Start Quiz</a>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p style="margin: 0; color: var(--text-secondary);">No quizzes are currently available.</p>
+  {% endif %}
+</section>
+{% endblock %}

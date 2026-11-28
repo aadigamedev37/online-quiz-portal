@@ -1,0 +1,137 @@
+{% extends "portal/base.html" %}
+
+{% block title %}Sign In | Online Quiz Portal{% endblock %}
+
+{% block body_shell %}
+<div class="login-viewport">
+  <div class="login-shell">
+    <section class="login-visual" aria-label="Portal overview">
+      <div>
+        <div class="brand-mark" style="margin-bottom: 28px;">
+          <svg class="brand-logo-svg" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+            <path d="M16 4C11.5 4 7.8 7 6.6 11.1C10.5 9.2 14.9 10.6 16.5 14.3C17.4 10.4 20.8 7.6 24.8 7.5C22.6 5.3 19.5 4 16 4Z" fill="currentColor"/>
+            <path d="M27.3 12.1C24.2 10.1 19.9 11.2 18.1 14.7C21.8 15.8 24.1 19.4 23.6 23.4C26.3 21.4 28 18.2 28 14.6C28 13.7 27.7 12.9 27.3 12.1Z" fill="currentColor" fill-opacity="0.88"/>
+            <path d="M5.2 14.8C4.4 18.8 6.1 23 9.7 25.4C12.3 27.1 15.5 27.4 18.4 26.5C14.7 25.1 12.8 21.2 13.9 17.4C10.4 17.9 7 16.9 5.2 14.8Z" fill="currentColor" fill-opacity="0.78"/>
+          </svg>
+          <span>Online Quiz Portal</span>
+        </div>
+
+        <h1 class="login-visual-title">Stay on top of your learning progress</h1>
+        <p class="login-visual-copy">
+          Attempt short assessments, receive instant automated grades, and monitor cohort performance in one place.
+        </p>
+      </div>
+
+      <div class="login-preview-card" aria-hidden="true">
+        <div style="display: flex; align-items: center; justify-content: space-between; font-size: 0.8rem; color: var(--text-secondary);">
+          <span>Automated Evaluation</span>
+          <strong style="color: var(--primary);">+4 / -1 / 0</strong>
+        </div>
+        <div class="preview-bars">
+          <div class="preview-bar swatch-stripe" style="height: 68%;"></div>
+          <div class="preview-bar swatch-solid" style="height: 86%;"></div>
+          <div class="preview-bar swatch-stripe" style="height: 58%;"></div>
+          <div class="preview-bar swatch-solid" style="height: 76%;"></div>
+          <div class="preview-bar swatch-stripe" style="height: 92%;"></div>
+          <div class="preview-bar swatch-solid" style="height: 80%;"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="login-form-pane">
+      <h2 class="login-title">Sign in</h2>
+      <p class="login-subtitle">Enter your institute credentials to continue.</p>
+
+      {% if messages %}
+        {% for message in messages %}
+          <div class="alert alert-{{ message.tags|default:'info' }}" role="status">
+            {{ message }}
+          </div>
+        {% endfor %}
+      {% endif %}
+
+      {% if error_message %}
+        <div class="alert alert-error" role="alert">
+          {{ error_message }}
+        </div>
+      {% endif %}
+
+      {% if is_blocked %}
+        <div class="alert alert-warning" role="status">
+          Account locked after 3 consecutive failed attempts. Ask your instructor to unlock it from the Teacher Dashboard.
+        </div>
+      {% endif %}
+
+      <form method="post" action="{% url 'login' %}" novalidate>
+        {% csrf_token %}
+        {% if next_url %}
+          <input type="hidden" name="next" value="{{ next_url }}">
+        {% endif %}
+
+        <div class="form-group">
+          <label for="id_username" class="form-label">Username</label>
+          <input
+            type="text"
+            id="id_username"
+            name="username"
+            value="{{ entered_username }}"
+            class="form-input"
+            autocomplete="username"
+            placeholder="Enter your username"
+            required
+            autofocus
+          >
+        </div>
+
+        <div class="form-group">
+          <label for="id_password" class="form-label">Password</label>
+          <div class="password-wrap">
+            <input
+              type="password"
+              id="id_password"
+              name="password"
+              class="form-input"
+              autocomplete="current-password"
+              placeholder="Enter your password"
+              required
+            >
+            <button
+              type="button"
+              class="password-toggle"
+              id="toggle-password-btn"
+              aria-label="Show password"
+              aria-pressed="false"
+            >
+              <svg id="eye-icon-open" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                <circle cx="12" cy="12" r="3"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary" style="width: 100%; padding: 11px 18px; margin-top: 6px;">
+          Sign in
+        </button>
+      </form>
+    </section>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function () {
+    const toggleBtn = document.getElementById('toggle-password-btn');
+    const passwordInput = document.getElementById('id_password');
+    if (!toggleBtn || !passwordInput) return;
+
+    toggleBtn.addEventListener('click', function () {
+      const show = passwordInput.getAttribute('type') === 'password';
+      passwordInput.setAttribute('type', show ? 'text' : 'password');
+      toggleBtn.setAttribute('aria-pressed', String(show));
+      toggleBtn.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+    });
+  })();
+</script>
+{% endblock %}

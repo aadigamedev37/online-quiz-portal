@@ -1,0 +1,16 @@
+{% extends "portal/base.html" %}
+
+{% block title %}{{ error_title }} | Online Quiz Portal{% endblock %}
+{% block backdrop_class %}hero-backdrop--compact{% endblock %}
+{% block stage_class %}overlap-stage--compact{% endblock %}
+
+{% block content %}
+<div style="max-width: 520px; margin: 0 auto;">
+  <section class="surface-card">
+    <span class="status-badge badge-grade-fail" style="margin-bottom: 12px;">Access Restricted</span>
+    <h1 class="hero-heading" style="margin-bottom: 8px;">{{ error_title }}</h1>
+    <p style="margin: 0 0 20px; color: var(--text-secondary);">{{ error_message }}</p>
+    <a href="{% url 'home' %}" class="btn btn-primary">Return to Home</a>
+  </section>
+</div>
+{% endblock %}
